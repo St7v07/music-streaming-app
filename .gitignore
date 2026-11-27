@@ -1,0 +1,4 @@
+
+.venv/
+requirements_local.txt
+__pycache__/
