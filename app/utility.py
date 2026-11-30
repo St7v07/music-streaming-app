@@ -15,15 +15,40 @@ from app import app
 
 india_timezone = pytz.timezone('Asia/Kolkata')
 
-token = "aN6NoJL9ThpdazOwD4PSq_eUPz_CbB7a5jRzC0x0Iwjoe7BvysKWzNsgGx9sDdpe"
-genius = Genius(token, skip_non_songs=True, excluded_terms=["(Remix)", "(Live)"], remove_section_headers=True)
-def get_lyrics(artist_name, song_title):    
+def get_lyrics(artist_name, song_title):
+    safe_name = "".join(c for c in song_title if c.isalnum() or c in (" ", "-", "_")).strip()
+    local_file = os.path.join("static", "lyrics", f"{safe_name}.txt")
+    if os.path.exists(local_file):
+        with open(local_file, "r", encoding="utf-8") as f:
+            return f.read()
+
+    headers = {"User-Agent": "MusicStreamingApp/1.0"}
     try:
-        song = genius.search_song(song_title, artist_name)
-        return song.lyrics
-    except requests.exceptions.HTTPError as e:
-        
-        return f"Error: {e}"
+        res = requests.get(
+            "https://lrclib.net/api/get",
+            params={"artist_name": artist_name, "track_name": song_title},
+            headers=headers,
+            timeout=8,
+        )
+        if res.status_code == 200:
+            lyrics = res.json().get("plainLyrics")
+            if lyrics:
+                return lyrics
+
+        search = requests.get(
+            "https://lrclib.net/api/search",
+            params={"q": f"{artist_name} {song_title}"},
+            headers=headers,
+            timeout=8,
+        )
+        if search.status_code == 200 and search.json():
+            lyrics = search.json()[0].get("plainLyrics")
+            if lyrics:
+                return lyrics
+    except Exception:
+        pass
+
+    return "Letra no disponible para esta cancion."
 
 def add_rating(user_id, song_id, rating):
    
